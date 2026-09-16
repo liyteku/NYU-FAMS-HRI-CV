@@ -46,3 +46,47 @@ Webcam → EmotionDetector / GazeTracker
 ```
 
 `PolicyEngine.evaluate` does **not** branch on body pose yet; `PolicyContext.primary_actions` is reserved for future rules.
+
+## Results
+
+Both perception models are trained under `training/`; the plots below are the committed outputs
+in `training/results/`.
+
+### Facial expression — MobileNetV3-Large on RAF-DB
+
+**84.6% test accuracy** across 7 classes. Trained with class-weighted loss (`sqrt` mode),
+Mixup (α=0.2) / CutMix (α=1.0), label smoothing 0.1, a cosine schedule with 3 warmup epochs,
+and EMA (decay 0.998). Per-class recall is logged deliberately — RAF-DB is heavily imbalanced,
+and aggregate accuracy hides how Fear and Disgust actually do.
+
+| Training curves | Confusion matrix |
+|---|---|
+| ![curves](training/results/emotion/training_curves.png) | ![cm](training/results/emotion/confusion_matrix.png) |
+
+### Skeleton action — ST-GCN on NTU RGB+D 60
+
+**82% top-1 on the cross-subject (xsub) validation split**, over 7 tutor-relevant classes
+(`sitting_down`, `standing_up`, `clapping`, `studying`, `hand_waving`, `phone_call`,
+`playing_with_phone`; NTU's separate *reading* and *writing* classes are merged into `studying`).
+
+NTU's 25-joint skeletons are remapped to a COCO 17-joint layout so the same representation works
+with the YOLO11-pose output used at inference time. Input is 9-channel — joint, bone, and motion
+streams stacked.
+
+> Reported as validation accuracy, not held-out test: NTU xsub ships a train/val split only, and
+> the best checkpoint is selected on that same val split. It is the standard benchmark split, but
+> it is not an untouched test set.
+
+| Training curves | Confusion matrix |
+|---|---|
+| ![curves](training/results/body_language/training_curves.png) | ![cm](training/results/body_language/confusion_matrix.png) |
+
+### Reproducing
+
+```bash
+python3 training/emotion/train.py         --config configs/train_config.yaml
+python3 training/body_language/train.py   --config configs/body_language_config.yaml
+```
+
+Dataset paths, class lists, augmentation and schedule all live in the two YAMLs — nothing is
+hard-coded in the training scripts.
